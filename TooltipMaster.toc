@@ -4,6 +4,7 @@
 ## Author: JeanBob Eerste
 ## Version: @project-version@
 ## X-Curse-Project-ID: 1833183
+## X-Wago-ID: QNI4dDNe
 ## IconTexture: Interface\Icons\INV_Misc_Note_01
 ## SavedVariables: TooltipMasterDB
 ## SavedVariablesPerCharacter: TooltipMasterCharDB
