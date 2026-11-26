@@ -3,6 +3,7 @@
 ## Notes: One home for your tooltip addons: bundles Damage per Mana, Fish Recipe Tips and TameCheck, and lets you switch every installed addon's tooltip lines on or off.
 ## Author: JeanBob Eerste
 ## Version: @project-version@
+## X-Curse-Project-ID: 1833183
 ## IconTexture: Interface\Icons\INV_Misc_Note_01
 ## SavedVariables: TooltipMasterDB
 ## SavedVariablesPerCharacter: TooltipMasterCharDB
