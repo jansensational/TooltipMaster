@@ -4,19 +4,16 @@ Pushing a version tag to GitHub runs `.github/workflows/release.yml`, which buil
 
 ## One-time setup
 
-### 1. Git and GitHub
-1. Install [Git for Windows](https://git-scm.com/download/win) (GitHub Desktop is optional on top).
-2. On github.com, create an empty repository called `TooltipMaster` (no README, no license, no .gitignore — this folder already has them).
-3. In PowerShell, from this folder:
-   ```powershell
-   cd "C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns\TooltipMaster"
-   git init -b main
-   git add .
-   git commit -m "Tooltip Master 1.2.0"
-   git remote add origin https://github.com/<your-name>/TooltipMaster.git
-   git push -u origin main
-   ```
-4. On GitHub: **Settings > Actions > General > Workflow permissions** → choose **Read and write permissions** and save. Without it the GitHub release step fails with "Resource not accessible by integration".
+### 1. GitHub (with GitHub Desktop)
+This folder is already a Git repository with a first commit ("Tooltip Master 1.2.0").
+1. In GitHub Desktop: **File > Add local repository**, choose this `TooltipMaster` folder.
+2. Click **Publish repository**. Public or private both work for uploading to CurseForge; a public repo also lets players see the GitHub releases.
+3. On github.com, in the new repository: **Settings > Actions > General > Workflow permissions** → choose **Read and write permissions** and save. Without it the GitHub release step fails with "Resource not accessible by integration".
+
+GitHub Desktop has its own copy of Git that PowerShell can't see by name. The commands below use it through this shortcut (paste it once per PowerShell window; adjust `app-3.7.0` if Desktop updates):
+```powershell
+$git = (Get-ChildItem "$env:LOCALAPPDATA\GitHubDesktop\app-*\resources\app\git\cmd\git.exe" | Sort-Object FullName | Select-Object -Last 1).FullName
+```
 
 ### 2. CurseForge
 1. Create a World of Warcraft project at [authors.curseforge.com](https://authors.curseforge.com). New projects are reviewed before they go live.
@@ -39,17 +36,16 @@ Any site whose ID or token is missing is simply skipped; the GitHub release (wit
 ## Every release
 
 1. Write what changed at the top of `CHANGELOG.md` under a new `## 1.3.0` heading.
-2. Commit, then tag and push the tag:
+2. In GitHub Desktop: commit the changes and click **Push origin**.
+3. Tag the release and push the tag (with `$git` set as above):
    ```powershell
-   git add .
-   git commit -m "Tooltip Master 1.3.0"
-   git push
-   git tag -a v1.3.0 -m "v1.3.0"
-   git push origin v1.3.0
+   cd "C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns\TooltipMaster"
+   & $git tag -a v1.3.0 -m "v1.3.0"
+   & $git push origin v1.3.0
    ```
-3. Watch it run under the repository's **Actions** tab. When it's green, the new file is on CurseForge / Wago.
+4. Watch it run under the repository's **Actions** tab. When it's green, the new file is on CurseForge / Wago.
 
-Use annotated tags (`git tag -a`): the packager uses them to work out the version and the changelog.
+Use annotated tags (`tag -a`, as above): the packager reads them for the version and the changelog. That's why the tag step uses the command line rather than GitHub Desktop's "Create Tag".
 
 ## Notes
 
