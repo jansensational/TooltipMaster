@@ -1,5 +1,8 @@
 # Tooltip Master
 
+## 1.2.1
+- Now also available on Wago Addons. No changes in game.
+
 ## 1.2.0
 - Beast Skill Finder: pick a pet skill and see every beast that teaches it, rank by rank, with level, family, rarity and zone. Open with `/ttm beasts`, `/tamecheck finder`, or the button in the options.
 - Profession Levels: action buttons with a profession spell (Cooking, First Aid, Smelting...) show your skill level. `/proflevels max` shows "225/300".
