@@ -5,8 +5,8 @@ A WoW: Forever addon that keeps your tooltips under control.
 - **Line manager**: switch off the tooltip lines of any installed addon, limit how many lines one addon may add, hold Alt to see everything. `/ttm`
 - **Damage per Mana**: spell tooltips show damage / healing per mana and per second, and an efficiency rank. `/dpm`
 - **Fish Recipe Tips**: fish tooltips show what you can cook or brew with them and where to learn it. `/fishrecipe`
-- **TameCheck**: beast tooltips say whether a hunter can tame them and which pet skills they teach. `/tamecheck`
-- **Beast Skill Finder**: pick a pet skill, see every beast that teaches it. `/ttm beasts`
+- **TameCheck**: beast tooltips say whether a hunter can tame them, their pet skills, and their attack speed. `/tamecheck`
+- **Beast Skill Finder**: pick a pet skill, see every beast that has it. `/ttm beasts`
 - **Profession Levels**: profession buttons on your action bars show your skill level. `/proflevels`
 
 ## Data sources

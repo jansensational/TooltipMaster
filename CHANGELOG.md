@@ -1,5 +1,10 @@
 # Tooltip Master
 
+## 1.2.3
+- TameCheck: the beast tooltip line now reads "Skills:" instead of "Teaches:".
+- TameCheck: Faster / Slower Attack moved to their own "Attack speed:" line with the swing time (e.g. "1.5 sec (Faster Attack III)"). Attack speed stays with the tamed beast and can't be taught to another pet.
+- Beast Skill Finder: same wording; Faster / Slower Attack are listed last and marked "(speed)".
+
 ## 1.2.2
 - Now also available on Wago Addons. No changes in game.
 

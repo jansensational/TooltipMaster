@@ -1,6 +1,8 @@
 -- Tooltip Master: Beast Skill Finder (part of the TameCheck module).
 -- Pick a pet skill from the drop-down; the list shows every beast that
--- teaches it, rank by rank, with level, family, rarity and zone.
+-- has it, rank by rank, with level, family, rarity and zone. Faster / Slower
+-- Attack are listed last: they're the beast's own attack speed, kept when
+-- tamed, not a skill that can be taught to another pet.
 -- Open with /tamecheck finder, /ttm beasts, or the button in the options.
 local _, ns = ...
 local TM = ns.TM
@@ -42,7 +44,12 @@ local function buildIndex()
     skills[#skills + 1] = name
     table.sort(ranks, function(a, b) return ns.TAME_RANKS[a][2] < ns.TAME_RANKS[b][2] end)
   end
-  table.sort(skills)
+  -- Real skills alphabetically, then the attack-speed traits.
+  table.sort(skills, function(a, b)
+    local sa, sb = a:find("Attack$") ~= nil, b:find("Attack$") ~= nil
+    if sa ~= sb then return sb end
+    return a < b
+  end)
   for _, list in pairs(teachersByRank) do
     table.sort(list, function(a, b)
       local A, B = ns.TAME_BEASTS[a], ns.TAME_BEASTS[b]
@@ -78,9 +85,14 @@ local function buildRows()
       end
     end
     if #beasts > 0 then
-      local head = GOLD .. (ns.TameRankLabel(spellID) or r[1]) .. "|r"
-      if r[3] and r[3] > 0 then head = head .. GRAY .. "  -  pet level " .. r[3] .. "|r" end
-      if ns.TameIsKnownRank and ns.TameIsKnownRank(spellID) then head = head .. GREEN .. "  (you know this)|r" end
+      local head
+      if ns.TameIsSpeedRank(spellID) then
+        head = GOLD .. (ns.TameSpeedText(spellID) or r[1]) .. "|r"
+      else
+        head = GOLD .. (ns.TameRankLabel(spellID) or r[1]) .. "|r"
+        if r[3] and r[3] > 0 then head = head .. GRAY .. "  -  pet level " .. r[3] .. "|r" end
+        if ns.TameIsKnownRank and ns.TameIsKnownRank(spellID) then head = head .. GREEN .. "  (you know this)|r" end
+      end
       rows[#rows + 1] = { header = head }
       for _, npcID in ipairs(beasts) do rows[#rows + 1] = { npcID = npcID } end
     end
@@ -103,10 +115,23 @@ local function rowTooltip(row)
     (rarity and ("  -  " .. rarity) or ""), 0.9, 0.9, 0.9)
   GameTooltip:AddLine(zoneText(b), 0.8, 0.8, 0.8, true)
   GameTooltip:AddLine(" ")
-  GameTooltip:AddLine("Teaches when tamed:", 0.4, 0.8, 1)
+  GameTooltip:AddLine("Skills:", 0.4, 0.8, 1)
+  local any, speed = false, nil
   for _, spellID in ipairs(b[7]) do
     local label = ns.TameRankLabel(spellID)
-    if label then GameTooltip:AddLine("  " .. label, 1, 1, 1) end
+    if label then
+      if ns.TameIsSpeedRank(spellID) then
+        speed = ns.TameSpeedText(spellID)
+      else
+        GameTooltip:AddLine("  " .. label, 1, 1, 1)
+        any = true
+      end
+    end
+  end
+  if not any then GameTooltip:AddLine("  none", 0.6, 0.6, 0.6) end
+  if speed then
+    GameTooltip:AddLine("Attack speed: " .. speed, 0.4, 0.8, 1)
+    GameTooltip:AddLine("Kept by the tamed beast; can't be taught to another pet.", 0.6, 0.6, 0.6, true)
   end
   GameTooltip:AddLine(" ")
   GameTooltip:AddLine("NPC " .. row.npcID, 0.5, 0.5, 0.5)
@@ -175,12 +200,16 @@ Refresh = function()
   end
   for i = #rows + 1, #frame.rows do frame.rows[i]:Hide() end
   frame.content:SetHeight(math.max(1, #rows * ROW_H))
+  local isSpeed = selected and selected:find("Attack$")
   if not selected then
-    frame.status:SetText("Pick a skill to see every beast that teaches it.")
+    frame.status:SetText("Pick a skill to see every beast that has it.")
   elseif beasts == 0 then
-    frame.status:SetText("No beast at or below your level teaches " .. selected .. ".")
+    frame.status:SetText("No beast at or below your level has " .. selected .. ".")
+  elseif isSpeed then
+    frame.status:SetText(beasts .. (beasts == 1 and " beast has " or " beasts have ") .. selected ..
+      ". Attack speed stays with the tamed beast; it can't be taught.  " .. ORANGE .. "Orange|r levels are above yours.")
   else
-    frame.status:SetText(beasts .. (beasts == 1 and " beast teaches " or " beasts teach ") .. selected ..
+    frame.status:SetText(beasts .. (beasts == 1 and " beast has " or " beasts have ") .. selected ..
       ".  " .. ORANGE .. "Orange|r levels are above yours.")
   end
 end
@@ -215,7 +244,11 @@ local function buildMenu()
     fs:SetPoint("LEFT", 4, 0)
     local count = 0
     for _, spellID in ipairs(ranksBySkill[name]) do count = count + #teachersByRank[spellID] end
-    fs:SetText(name .. GRAY .. "  " .. count .. "|r")
+    if name:find("Attack$") then
+      fs:SetText(GRAY .. name .. " (speed)  " .. count .. "|r")   -- not a teachable skill
+    else
+      fs:SetText(name .. GRAY .. "  " .. count .. "|r")
+    end
     b:SetScript("OnClick", function()
       selected = name
       menu:Hide()

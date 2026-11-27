@@ -112,42 +112,70 @@ function ns.TameRankLabel(spellID)
 end
 ns.TameIsKnownRank = IsKnownRank
 
-local function GetSkillsLine(unit)
+-- Faster / Slower Attack are the beast's own attack speed, which it keeps
+-- when tamed. They are not skills a hunter can learn or teach to another pet.
+function ns.TameIsSpeedRank(spellID)
+    local r = ns.TAME_RANKS and ns.TAME_RANKS[spellID]
+    return r and r[1]:find("Attack$") and true or false
+end
+
+-- Seconds per swing for each speed rank (Wowhead's Forever hunter pet data).
+local SPEED_SECONDS = {
+    ["Faster Attack"] = { 1.7, 1.6, 1.5, 1.4, 1.3, 1.2, 1.0 },
+    ["Slower Attack"] = { [2] = 2.5, [3] = 2.7 },
+}
+
+-- "1.5 sec (Faster Attack III)"
+function ns.TameSpeedText(spellID)
+    local r = ns.TAME_RANKS and ns.TAME_RANKS[spellID]
+    if not r then return nil end
+    local sec = SPEED_SECONDS[r[1]] and SPEED_SECONDS[r[1]][r[2]]
+    local label = ns.TameRankLabel(spellID)
+    if sec then return string.format("%.1f sec (%s)", sec, label) end
+    return label
+end
+
+-- Returns the "Skills:" line and the "Attack speed:" line (either may be nil).
+local function GetSkillsLines(unit)
     if db and db.showSkills == false then return nil end
     local npcID = GetNpcID(unit)
     local beast = npcID and ns.TAME_BEASTS and ns.TAME_BEASTS[npcID]
     if not beast then return nil end
-    local parts = {}
+    local parts, speed = {}, nil
     for _, spellID in ipairs(beast[7]) do
         local label = ns.TameRankLabel(spellID)
         if label then
-            if IsKnownRank(spellID) then
+            if ns.TameIsSpeedRank(spellID) then
+                speed = ns.TameSpeedText(spellID)
+            elseif IsKnownRank(spellID) then
                 parts[#parts + 1] = GRAY .. label .. " (known)|r"
             else
                 parts[#parts + 1] = SKILL_COLOR .. label .. "|r"
             end
         end
     end
-    if #parts == 0 then return nil end
-    return "Teaches: " .. table.concat(parts, ", ")
+    local skills = #parts > 0 and ("Skills: " .. table.concat(parts, ", ")) or nil
+    local speedLine = speed and ("Attack speed: " .. SKILL_COLOR .. speed .. "|r") or nil
+    return skills, speedLine
 end
 
 local function OnTooltipUnit(tooltip)
     if tooltip ~= GameTooltip or not TM:IsModuleActive(KEY) then return end
     -- pcall: this client can return "secret" values that error on use.
-    local ok, line, skills = pcall(function()
+    local ok, line, skills, speed = pcall(function()
         local _, unit = tooltip:GetUnit()
         if not unit then unit = "mouseover" end
         local tame = GetTameInfo(unit)
         -- Skills only for beasts a hunter can actually tame (not exceptions).
         if tame and not IsException(unit) then
-            return tame, GetSkillsLine(unit)
+            return tame, GetSkillsLines(unit)
         end
         return tame
     end)
     if ok and line then
         tooltip:AddLine(line)
         if skills then tooltip:AddLine(skills, 1, 1, 1, true) end
+        if speed then tooltip:AddLine(speed, 1, 1, 1) end
         tooltip:Show()
     end
 end
@@ -273,15 +301,15 @@ local function Slash(msg)
         Print("  /tamecheck remove [name] - take it off the list (also switches off built-in entries)")
         Print("  /tamecheck list - show your list and built-in count")
         Print("  /tamecheck clear - empty your list and restore all built-in entries")
-        Print("  /tamecheck skills - show or hide the pet skills a beast teaches")
-        Print("  /tamecheck finder [skill] - pick a pet skill and see every beast that teaches it")
+        Print("  /tamecheck skills - show or hide a beast's pet skills and attack speed")
+        Print("  /tamecheck finder [skill] - pick a pet skill and see every beast that has it")
     end
 end
 
 TM:RegisterModule({
     key = KEY,
     title = "TameCheck",
-    notes = "Beast tooltips say whether a hunter can tame them, and which pet skills they teach.",
+    notes = "Beast tooltips say whether a hunter can tame them, their pet skills and their attack speed.",
     standalone = "TameCheck",
     sv = "TameCheckDB",
     slash = "/tamecheck",
