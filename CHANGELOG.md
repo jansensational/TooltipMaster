@@ -1,5 +1,8 @@
 # Tooltip Master
 
+## 1.2.4
+- The options page ends with a short note asking for feedback. No other changes in game.
+
 ## 1.2.3
 - TameCheck: the beast tooltip line now reads "Skills:" instead of "Teaches:".
 - TameCheck: Faster / Slower Attack moved to their own "Attack speed:" line with the swing time (e.g. "1.5 sec (Faster Attack III)"). Attack speed stays with the tamed beast and can't be taught to another pet.
@@ -20,3 +23,7 @@
 
 ## 1.0.0
 - First release: Damage per Mana, Fish Recipe Tips and TameCheck in one addon, plus an on/off switch for every installed addon's tooltip lines.
+
+---
+
+Enjoying Tooltip Master? Please leave a constructive comment for JeanBob Eerste on the page you downloaded it from - it helps make it better.

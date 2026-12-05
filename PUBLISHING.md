@@ -35,7 +35,7 @@ Any site whose ID or token is missing is simply skipped; the GitHub release (wit
 
 ## Every release
 
-1. Write what changed at the top of `CHANGELOG.md` under a new `## 1.3.0` heading.
+1. Write what changed at the top of `CHANGELOG.md` under a new `## 1.3.0` heading. Keep the comment request as the last line of the file (below the oldest version). It names no download sites on purpose: Wago's Developer Agreement forbids promoting another brand or service on its pages, and the same changelog is posted to both sites.
 2. In GitHub Desktop: commit the changes and click **Push origin**.
 3. Tag the release and push the tag (with `$git` set as above):
    ```powershell

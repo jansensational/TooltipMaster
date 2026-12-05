@@ -227,7 +227,7 @@ local function build()
 
   local scroll = CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate")
   scroll:SetPoint("TOPLEFT", 16, listTop - 46)
-  scroll:SetPoint("BOTTOMRIGHT", -34, 12)
+  scroll:SetPoint("BOTTOMRIGHT", -34, 40)
   local content = CreateFrame("Frame", nil, scroll)
   content:SetSize(560, 1)
   scroll:SetScrollChild(content)
@@ -237,6 +237,18 @@ local function build()
   panel.empty = content:CreateFontString(nil, "OVERLAY", "GameFontDisable")
   panel.empty:SetPoint("TOPLEFT", 4, -4)
   panel.empty:SetText("No tooltip addons seen yet - hover a few items, spells and mobs, then come back.")
+
+
+  -- Feedback note
+  local feedback = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  feedback:SetPoint("BOTTOMLEFT", 16, 12)
+  feedback:SetPoint("BOTTOMRIGHT", -16, 12)
+  feedback:SetJustifyH("LEFT")
+  feedback:SetTextColor(0.75, 0.75, 0.75)
+  -- No download sites named: Wago's Developer Agreement forbids promoting another
+  -- brand or service inside an addon.
+  feedback:SetText("Enjoying Tooltip Master? Please leave a constructive comment for "
+    .. "|cffffd100JeanBob Eerste|r on the page you downloaded it from - it helps make it better.")
 
   panel:SetScript("OnShow", function() Refresh() end)
 end
