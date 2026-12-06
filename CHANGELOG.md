@@ -1,5 +1,8 @@
 # Tooltip Master
 
+## 1.3.0
+- New module, Disenchant: green, blue and purple weapon and armor tooltips list the enchanting materials they disenchant into, with the chance and amount of each, and the Enchanting skill needed (red when yours is too low). `/dechance enchanter` shows it only on characters with Enchanting; `/dechance skill` hides the skill line.
+
 ## 1.2.4
 - The options page ends with a short note asking for feedback. No other changes in game.
 
