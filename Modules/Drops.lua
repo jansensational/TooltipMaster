@@ -125,6 +125,9 @@ local function loadForeverDB()
     buildIndex()
     return
   end
+  -- ForeverDB.net's own addon (unrelated, same folder name) keeps its data
+  -- private: nothing to read there.
+  if ForeverDB_Companion then fdbState = "other"; return end
   local ok = addonLoadable("ForeverDB")
   if not ok then fdbState = "missing"; return end
   fdbState = "loading"
@@ -243,10 +246,10 @@ local function addDrops(tip, unit)
   if not list then
     if fdbState == "loading" or fdbState == "indexing" then
       tip:AddLine("Likely drops: ForeverDB is still loading...", 0.6, 0.6, 0.6)
-    elseif fdbState == "missing" then
+    elseif fdbState == "missing" or fdbState == "other" then
       local kills = db.kills and db.kills[npc] or 0
       tip:AddLine("Likely drops: not known yet (looted " .. kills .. "x).", 0.6, 0.6, 0.6)
-      tip:AddLine("Install ForeverDB for drop chances on every creature.", 0.6, 0.6, 0.6, true)
+      tip:AddLine("The forever-db library (by Fatedfr) adds drop chances for every creature.", 0.6, 0.6, 0.6, true)
     end
     tip:Show()
     return
@@ -338,6 +341,7 @@ local function onOff(v) return v and "|cff40ff40on|r" or "|cffff4040off|r" end
 local STATE_TEXT = {
   idle = "not loaded yet", loading = "loading", indexing = "loading",
   ready = "in use", missing = "not installed",
+  other = "not installed (the ForeverDB addon you have is ForeverDB.net's, which shares no drop data)",
 }
 
 local function Slash(msg)
@@ -355,7 +359,7 @@ local function Slash(msg)
     local n = 0
     for _ in pairs(db.kills) do n = n + 1 end
     TM:Print("Likely Drops: hold Shift while hovering a creature to see its most common drops.")
-    TM:Print("  ForeverDB: " .. (STATE_TEXT[fdbState] or fdbState) .. ". Your own loot: " .. n .. " kinds of creature recorded.")
+    TM:Print("  forever-db library: " .. (STATE_TEXT[fdbState] or fdbState) .. ". Your own loot: " .. n .. " kinds of creature recorded.")
     TM:Print("  /ttdrops hint - the \"Hold Shift\" reminder line (now " .. onOff(db.hint ~= false) .. ")")
     TM:Print("  /ttdrops record - record what you loot (now " .. onOff(db.record ~= false) .. ")")
     TM:Print("  /ttdrops forget - clear your recorded loot")
@@ -365,7 +369,7 @@ end
 TM:RegisterModule({
   key = KEY,
   title = "Likely Drops",
-  notes = "Hold Shift while hovering a creature to see what it drops most often. Uses ForeverDB if you have it installed, otherwise what you have looted yourself.",
+  notes = "Hold Shift while hovering a creature to see what it drops most often. Uses the forever-db library (by Fatedfr) if you have it installed, otherwise what you have looted yourself.",
   slash = "/ttdrops",
   OnLoad = function(moduleDB)
     db = moduleDB
