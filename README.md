@@ -8,6 +8,7 @@ A WoW: Forever addon that keeps your tooltips under control.
 - **TameCheck**: beast tooltips say whether a hunter can tame them, their pet skills, and their attack speed. `/tamecheck`
 - **Beast Skill Finder**: pick a pet skill, see every beast that has it. `/ttm beasts`
 - **Disenchant**: weapon and armor tooltips show what they disenchant into and the chance of each. `/dechance`
+- **Likely Drops**: hold Shift over a creature to see what it drops most often. Install [ForeverDB](https://www.curseforge.com/wow/addons/forever-db) for chances on every creature; without it, Tooltip Master learns from what you loot. `/ttdrops`
 - **Profession Levels**: profession buttons on your action bars show your skill level. `/proflevels`
 
 ## Data sources
