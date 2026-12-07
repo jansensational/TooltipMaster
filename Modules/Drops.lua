@@ -110,13 +110,7 @@ local function buildIndex()
   step()
 end
 
-local function addonLoadable(name)
-  if C_AddOns and C_AddOns.GetAddOnInfo then
-    local _, _, _, loadable, reason = C_AddOns.GetAddOnInfo(name)
-    return loadable or reason == "DEMAND_LOADED", reason
-  end
-  return true
-end
+local fdbReason   -- why loading failed, shown by /ttdrops
 
 local function loadForeverDB()
   if fdbState ~= "idle" then return end
@@ -128,16 +122,23 @@ local function loadForeverDB()
   -- ForeverDB.net's own addon (unrelated, same folder name) keeps its data
   -- private: nothing to read there.
   if ForeverDB_Companion then fdbState = "other"; return end
-  local ok = addonLoadable("ForeverDB")
-  if not ok then fdbState = "missing"; return end
   fdbState = "loading"
+  -- Just ask the game to load it; its answer says why if it can't.
   local load = (C_AddOns and C_AddOns.LoadAddOn) or LoadAddOn
-  local okCall, loaded = pcall(load, "ForeverDB")
-  if okCall and loaded and ForeverDB and ForeverDB.drop then
+  local okCall, loaded, reason = pcall(load, "ForeverDB")
+  if okCall and ForeverDB and ForeverDB.drop then
     FDB = ForeverDB
+    fdbReason = nil
     buildIndex()
   else
     fdbState = "missing"
+    if not okCall then
+      fdbReason = "error: " .. tostring(loaded)
+    elseif loaded and not (ForeverDB and ForeverDB.drop) then
+      fdbReason = "loaded, but no drop table in it"
+    else
+      fdbReason = tostring(reason or "unknown")
+    end
   end
 end
 
@@ -355,14 +356,23 @@ local function Slash(msg)
   elseif msg == "forget" then
     wipe(db.kills); wipe(db.loot)
     TM:Print("Your recorded loot has been cleared.")
+  elseif msg == "load" then
+    if inCombat() then TM:Print("Leave combat first."); return end
+    if fdbState == "missing" then fdbState = "idle" end
+    pcall(loadForeverDB)
+    TM:Print("forever-db library: " .. (STATE_TEXT[fdbState] or fdbState)
+      .. (fdbState == "missing" and fdbReason and (" (" .. fdbReason .. ")") or ""))
   else
     local n = 0
     for _ in pairs(db.kills) do n = n + 1 end
     TM:Print("Likely Drops: hold Shift while hovering a creature to see its most common drops.")
-    TM:Print("  forever-db library: " .. (STATE_TEXT[fdbState] or fdbState) .. ". Your own loot: " .. n .. " kinds of creature recorded.")
+    TM:Print("  forever-db library: " .. (STATE_TEXT[fdbState] or fdbState)
+      .. (fdbState == "missing" and fdbReason and (" (" .. fdbReason .. ")") or "")
+      .. ". Your own loot: " .. n .. " kinds of creature recorded.")
     TM:Print("  /ttdrops hint - the \"Hold Shift\" reminder line (now " .. onOff(db.hint ~= false) .. ")")
     TM:Print("  /ttdrops record - record what you loot (now " .. onOff(db.record ~= false) .. ")")
     TM:Print("  /ttdrops forget - clear your recorded loot")
+    TM:Print("  /ttdrops load - try loading the forever-db library again")
   end
 end
 
