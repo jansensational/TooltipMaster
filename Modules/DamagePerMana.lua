@@ -443,123 +443,245 @@ local function GetManaCostFromTooltip(tooltip)
 end
 
 ---------------------------------------------------------------------------
--- Damage parsing
+-- Reading spell descriptions
 --
--- The description is split on the word "damage". For each chunk that comes
--- right before "damage", we look for a trailing "X to Y <School>" or
--- "X <School>" (only letters/spaces between number and the word "damage").
--- This handles e.g.
---   "causes 14 to 22 Fire damage and an additional 2 Fire damage over 4 sec"
--- Periodic text like "50 damage every 3 sec for 12 sec" is multiplied out.
+-- Normalize() makes the wording uniform so the parsers stay simple:
+--   lower case, no color codes, "1,234" -> "1234", "25.2" -> "25_2" (so a
+--   "." always ends a sentence), minutes -> seconds, and
+--   "each second" / "every second" -> "every 1 sec".
 ---------------------------------------------------------------------------
 
--- "X every N sec for/over M sec" -> X * M / N
-local function ApplyPeriodic(amount, after)
-    local every, dur = after:match("^[%a%s]-every%s+([%d%.]+)%s+sec%a*.-[fo][ov]e?r%s+([%d%.]+)%s+sec")
-    every, dur = tonumber(every), tonumber(dur)
-    if every and dur and every > 0 then
-        return amount * (dur / every)
+local NUM = "(%d[%d_]*)"
+
+local function Num(s)
+    return s and tonumber((s:gsub("_", "."))) or nil
+end
+
+local function Normalize(desc)
+    local t = StripCodes(desc)
+    t = t:gsub("(%d),(%d%d%d)", "%1%2"):gsub("(%d),(%d%d%d)", "%1%2")
+    t = t:gsub("(%d)%.(%d)", "%1_%2")
+    t = t:gsub("(sec)%.(%s+%l)", "%1%2"):gsub("(min)%.(%s+%l)", "%1%2")
+    t = t:lower()
+    t = t:gsub("%f[%a]seconds?%f[%A]", "sec"):gsub("%f[%a]secs%f[%A]", "sec")
+    t = t:gsub("%f[%a]minutes?%f[%A]", "min")
+    t = t:gsub("(%d+) min%f[%A]", function(n) return (tonumber(n) * 60) .. " sec" end)
+    t = t:gsub("%f[%a]each sec%f[%A]", "every 1 sec")
+    t = t:gsub("%f[%a]every sec%f[%A]", "every 1 sec")
+    t = t:gsub("%f[%a]per sec%f[%A]", "every 1 sec")
+    return t
+end
+
+-- The sentence around position pos: its start and end.
+local function SentenceBounds(text, pos)
+    local first, from = 1, 1
+    while true do
+        local dot = text:find(".", from, true)
+        if not dot or dot >= pos then return first, (dot or #text + 1) - 1 end
+        first, from = dot + 1, dot + 1
     end
-    return amount
+end
+
+-- How many times the amount ending at position e lands. 1 for direct damage
+-- and for totals ("40 damage over 12 sec"); duration / interval for ticks
+-- ("27 damage every 1 sec for 3 sec", "12 health every 1 sec ... Lasts 5 sec").
+-- "nextAmount" is where the next amount in the text starts, if any.
+local function TickCount(text, e, nextAmount)
+    local first, last = SentenceBounds(text, e)
+    local sentence = text:sub(first, last)
+
+    -- "42 damage to an enemy, or 252 healing to an ally, instantly and
+    -- every 1 sec for 2 sec": both amounts tick, plus one hit up front.
+    local every, dur = sentence:match("instantly and every " .. NUM .. " sec for " .. NUM .. " sec")
+    if every then return math.floor(Num(dur) / Num(every) + 0.01) + 1 end
+
+    local after = text:sub(e + 1, math.min(last, (nextAmount or math.huge) - 1))
+    local at
+    at, _, every = after:find("every " .. NUM .. " sec")
+    every = Num(every)
+    if not every or every <= 0 then return 1 end
+    if after:sub(1, at):find("over %d") then return 1 end   -- already a total
+
+    dur = after:match("every [%d_]+ sec for " .. NUM .. " sec")
+        or after:match("every [%d_]+ sec over " .. NUM .. " sec")
+        or text:sub(e + 1):match("lasts " .. NUM .. " sec")
+        or sentence:match("for " .. NUM .. " sec")
+    dur = Num(dur)
+    if not dur then return 1 end
+    return math.max(1, math.floor(dur / every + 0.01))
+end
+
+---------------------------------------------------------------------------
+-- Damage
+---------------------------------------------------------------------------
+
+-- Words that mean the number in front of them isn't an amount of damage
+-- ("5 sec and causes damage", "drains 2 mana per damage absorbed").
+local NOT_DAMAGE = {}
+for w in ("sec min yard yards yd yds mana health per target targets enemy enemies time times charge charges and or your you all any while when if the"):gmatch("%a+") do
+    NOT_DAMAGE[w] = true
+end
+
+-- The amount right before the word "damage" at position s, and where it starts.
+local function AmountBefore(text, from, s)
+    local chunk = text:sub(from, s - 1)
+    local at, _, lo, hi, words = chunk:find(NUM .. " to " .. NUM .. "([%a%s]-)$")
+    local amount
+    if at then
+        amount = (Num(lo) + Num(hi)) / 2
+    else
+        at, _, lo, words = chunk:find("%f[%d_]" .. NUM .. "([%a%s]-)$")
+        if not at then return nil end
+        amount = Num(lo)
+    end
+    for w in words:gmatch("%a+") do
+        if NOT_DAMAGE[w] then return nil end
+    end
+    return amount, from + at - 1
+end
+
+local function CountsAsDamage(text, at, s, e)
+    local first, last = SentenceBounds(text, s)
+    local before = text:sub(first, at - 1)
+    local after = text:sub(e + 1, last)
+
+    if before:find("weapon damage plus", 1, true) then return false end  -- only part of the hit
+    if before:find("repeatedly attacks", 1, true) then return false end  -- Searing Totem: attack speed isn't given
+    if after:find("^ taken") or after:find("^ absorbed") then return false end
+    if after:find("^ to himself") or after:find("^ to herself") or after:find("^ to yourself") then return false end
+    if after:find("^ to the dispeller") then return false end
+
+    -- "Heals the target of 45 damage", "absorbing 44 damage"
+    local clause = before:match("[^,]*$")
+    clause = (clause:match(".*%sand%s(.*)$") or clause):gsub("health", "")
+    return not (clause:find("heal", 1, true) or clause:find("absorb", 1, true))
+end
+
+-- "Transfers 12 health every 1 sec from the target to the caster."
+-- Returns the total drained and whether the caster gets it.
+local function ParseDrain(text)
+    local s, e, n = text:find("transfers " .. NUM .. " health")
+    if not s then s, e, n = text:find("drains " .. NUM .. " health") end
+    if not s then return nil end
+    local first, last = SentenceBounds(text, s)
+    local sentence = text:sub(first, last)
+    local toCaster = sentence:find("to the caster", 1, true) or sentence:find("to you", 1, true)
+    return Num(n) * TickCount(text, e), toCaster and true or false
 end
 
 local function ParseDamage(desc)
     if not desc or desc == "" then return nil end
-    desc = StripCodes(desc)
+    local text = Normalize(desc)
 
-    local total, found = 0, false
-    local pos = 1
-    local lower = desc:lower()
-
+    -- Find every amount first, so ticks are matched to the right one.
+    local hits, pos = {}, 1
     while true do
-        local s, e = lower:find("damage", pos, true)
+        local s, e = text:find("damage", pos, true)
         if not s then break end
-
-        local chunk = desc:sub(pos, s - 1)
-        local after = lower:sub(e + 1, e + 60)
-
-        -- Skip "damage" that belongs to a heal or absorb clause, e.g.
-        -- "Heals the target of 45 damage over 15 sec" or "absorbing 44 damage".
-        local clause = chunk:lower():match("[^%.,]*$") or ""
-        clause = clause:match(".*%sand%s(.*)$") or clause
-        local skip = clause:find("heal", 1, true) or clause:find("absorb", 1, true)
-
-        local amount
-        if not skip then
-            local lo, hi = chunk:match("(%d[%d,]*)%s+to%s+(%d[%d,]*)[%a%s]-$")
-            if lo then
-                amount = (ToNumber(lo) + ToNumber(hi)) / 2
-            else
-                amount = ToNumber(chunk:match("(%d[%d,]*)[%a%s]-$"))
-            end
-        end
-
-        if amount then
-            total = total + ApplyPeriodic(amount, after)
-            found = true
-        end
-
+        local amount, at = AmountBefore(text, pos, s)
+        if amount then hits[#hits + 1] = { amount = amount, at = at, s = s, e = e } end
         pos = e + 1
     end
+
+    local total, found = 0, false
+    for i, h in ipairs(hits) do
+        if CountsAsDamage(text, h.at, h.s, h.e) then
+            local amount = h.amount
+            -- "For each mana drained in this way, the target takes 0.5 damage"
+            local drained = text:match("drains " .. NUM .. " mana")
+            if drained and text:find("for each mana drained", 1, true) then
+                amount = amount * Num(drained)
+            end
+            total = total + amount * TickCount(text, h.e, hits[i + 1] and hits[i + 1].at)
+            found = true
+        end
+    end
+
+    local drain = ParseDrain(text)
+    if drain then total, found = total + drain, true end
 
     return found and total or nil
 end
 
 ---------------------------------------------------------------------------
--- Healing parsing
+-- Healing
 --
--- For each "heal" word, look in the rest of that sentence for the amount:
 --   "Heals a friendly target for 47 to 58."
+--   "Heals a friendly target for 87 and another 91 over 21 sec."
 --   "Heals the target of 45 damage over 15 sec."
---   "Heals the target for 32 over 12 sec."
---   "...and healing all party members within 10 yards for 54 to 63."
+--   "Heals your pet 25 health every 1 sec ... Lasts 5 sec."
+--   "...or 374 healing to an ally."
+-- plus drains, and spells that heal for a share of their damage.
 ---------------------------------------------------------------------------
 
-local HEAL_PREFIXES = { "%sfor%s+", "%sof%s+", "^%a*%s+" }
-local BAD_UNITS = { "sec", "yard", "yd", "min", "%" }
+local HEAL_PREFIXES = { "%sfor ", "%sof ", "^%a* " }
+local NOT_HEALING = { sec = true, yard = true, yards = true, yd = true, yds = true,
+                      total = true, target = true, targets = true, charges = true, times = true }
 
-local function IsBadUnit(unit)
-    for _, u in ipairs(BAD_UNITS) do
-        if unit:find(u, 1, true) then return true end
-    end
-    return false
-end
-
+-- First amount healed in the text after the word "heal", and where it ends.
 local function FindHealAmount(rest)
     for _, p in ipairs(HEAL_PREFIXES) do
-        local _, e1, lo, hi = rest:find(p .. "(%d[%d,]*)%s+to%s+(%d[%d,]*)")
-        if e1 then return (ToNumber(lo) + ToNumber(hi)) / 2, e1 end
+        local _, e, lo, hi = rest:find(p .. NUM .. " to " .. NUM)
+        if e then return (Num(lo) + Num(hi)) / 2, e end
     end
     for _, p in ipairs(HEAL_PREFIXES) do
-        local _, e1, n, unit = rest:find(p .. "(%d[%d,]*)(%%?%s*%a*)")
-        if e1 and not IsBadUnit(unit) then return ToNumber(n), e1 end
+        local init = 1
+        while true do
+            local s, e, n = rest:find(p .. NUM, init)
+            if not s then break end
+            local unit = rest:match("^%s*(%a+)", e + 1)
+            if rest:sub(e + 1, e + 1) ~= "%" and not (unit and NOT_HEALING[unit]) then
+                return Num(n), e
+            end
+            if p:sub(1, 1) == "^" then break end
+            init = e + 1
+        end
     end
+    local _, e, n = rest:find("%s" .. NUM .. " health")
+    if e then return Num(n), e end
     return nil
 end
 
 local function ParseHealing(desc)
     if not desc or desc == "" then return nil end
-    local lower = StripCodes(desc):lower()
+    local text = Normalize(desc)
 
     local total, found = 0, false
     local pos = 1
-
     while true do
-        local s, e = lower:find("heal", pos, true)
+        local s, e = text:find("heal", pos, true)
         if not s then break end
+        pos = e + 1
 
-        local stop = lower:find("%.%s", e) or (#lower + 1)
-        local rest = lower:sub(e + 1, stop - 1)
-
-        local amount, endInRest = FindHealAmount(rest)
-        if amount then
-            local after = rest:sub(endInRest + 1, endInRest + 60)
-            total = total + ApplyPeriodic(amount, after)
-            found = true
-            pos = e + endInRest + 1
-        else
-            pos = e + 1
+        if text:sub(e + 1, e + 2) ~= "th" then   -- not "health"
+            local first, last = SentenceBounds(text, s)
+            local amount = Num(text:sub(first, s - 1):match("%f[%d_]" .. NUM .. " $"))
+            local amountEnd = e
+            if not (amount and text:find("^ing to ", e + 1)) then   -- "374 healing to an ally"
+                local endInRest
+                amount, endInRest = FindHealAmount(text:sub(e + 1, last))
+                amountEnd = endInRest and e + endInRest
+            end
+            if amount then
+                total = total + amount * TickCount(text, amountEnd)
+                found = true
+                local extra = text:sub(amountEnd + 1, last):match("^ and another " .. NUM .. " over ")
+                if extra then total = total + Num(extra) end
+                pos = math.max(pos, amountEnd + 1)
+            end
         end
+    end
+
+    local drain, toCaster = ParseDrain(text)
+    if drain and toCaster then total, found = total + drain, true end
+
+    -- Healing worked out from the spell's own damage
+    local share = Num(text:match("gains " .. NUM .. "%% of the damage caused in health")
+        or text:match("healed for " .. NUM .. "%% of the damage it dealt"))
+    if not share and text:find("damage caused by [^%.]- heals the caster") then share = 100 end
+    if share then
+        local dmg = ParseDamage(desc)
+        if dmg then total, found = total + dmg * share / 100, true end
     end
 
     return found and total or nil
@@ -587,15 +709,12 @@ local function GetDescription(spellID, tooltip)
 end
 
 ---------------------------------------------------------------------------
--- Tooltip hook
----------------------------------------------------------------------------
-
----------------------------------------------------------------------------
 -- Cast time
 --
 -- Returns seconds and a short note:
 --   cast-time spells -> cast time
---   channeled spells -> channel duration from the description ("over 5 sec")
+--   channeled spells -> channel duration from the description ("over 5 sec",
+--                       "Lasts 5 sec")
 --   instant spells   -> the 1.5 sec global cooldown
 ---------------------------------------------------------------------------
 
@@ -626,9 +745,11 @@ local function GetCastSeconds(spellID, tooltip, desc)
         return castMS / 1000, nil
     end
 
-    if TooltipHasLine(tooltip, "Channeled") and desc then
-        local dur = StripCodes(desc):lower():match("[fo][ov]e?r%s+([%d%.]+)%s+sec")
-        dur = tonumber(dur)
+    if desc and TooltipHasLine(tooltip, SPELL_CAST_CHANNELED or "Channeled") then
+        local text = Normalize(desc)
+        local dur = Num(text:match("over " .. NUM .. " sec")
+            or text:match("lasts " .. NUM .. " sec")
+            or text:match("for " .. NUM .. " sec"))
         if dur and dur > 0 then return dur, "channeled" end
     end
 

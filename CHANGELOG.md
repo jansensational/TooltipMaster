@@ -1,6 +1,8 @@
 # Tooltip Master
 
 ## 1.3.0
+- Damage per Mana: damage over time, channeled and drain spells are now worked out correctly. Drain Life and Siphon Life count as damage and healing; spells that tick "every" or "each" second (Arcane Missiles, Hellfire, Hurricane, Volley, Wrack, Penance, Mend Pet, Magma and Healing Stream Totem) count every tick; Regrowth includes its heal over time; Death Coil, Haunt and Devouring Plague include the healing they give you.
+- Damage per Mana: fixed wrong numbers on Mana Burn, Chain Heal, Unstable Affliction, Holy Shock's heal and heals over 1,000, and removed made-up ones from Curse of the Elements, Mana Shield, Blessing of Sacrifice and Holy Strike.
 - New module, Disenchant: green, blue and purple weapon and armor tooltips list the enchanting materials they disenchant into, with the chance and amount of each, and the Enchanting skill needed (red when yours is too low). `/dechance enchanter` shows it only on characters with Enchanting; `/dechance skill` hides the skill line.
 - New module, Likely Drops: hold Shift while hovering a creature to see the 8 items it drops most often (grey items left out), with the chance of each. The chances come from the forever-db library by Fatedfr if you have it installed; otherwise Tooltip Master counts what your own characters loot and shows those numbers once you've looted a creature 3 times. `/ttdrops` for options.
 
