@@ -55,7 +55,9 @@ local function vendorText(npcID, price)
   if not v then return nil end
   local name, zone, x, y, fac = v[1], v[2], v[3], v[4], v[5]
   local where = x and string.format("%s (%.1f, %.1f)", zone, x, y) or zone
-  local tag = (fac == "A" and " [A]") or (fac == "H" and " [H]") or ""
+  -- Only a character without a faction yet sees both sides, so only they need the tag.
+  local tag = ""
+  if not playerFaction() then tag = (fac == "A" and " [A]") or (fac == "H" and " [H]") or "" end
   local cost = money(price)
   return WHITE .. name .. RESET .. tag .. " - " .. where .. (cost and (" - " .. cost) or "")
 end
@@ -64,22 +66,15 @@ end
 local function learnLines(r, showAll)
   local L, out = r.learn, {}
   if L.type == "vendor" then
-    local mine, other = {}, {}
+    -- Only vendors this character can buy from: their faction's and neutral ones.
+    local list = {}
     local fac = playerFaction()
     for _, id in ipairs(L.vendors) do
       local v = ns.Vendors[id]
-      if v then
-        if not fac or v[5] == "N" or v[5] == fac then mine[#mine + 1] = id else other[#other + 1] = id end
-      end
-    end
-    local list = mine
-    if showAll then
-      list = {}
-      for _, id in ipairs(mine) do list[#list + 1] = id end
-      for _, id in ipairs(other) do list[#list + 1] = id end
+      if v and (not fac or v[5] == "N" or v[5] == fac) then list[#list + 1] = id end
     end
     if #list == 0 then
-      out[#out + 1] = "Recipe sold only to the other faction (hold Shift to see vendors)"
+      out[#out + 1] = "Recipe sold only to the other faction"
     else
       out[#out + 1] = "Buy the recipe from:"
       local shown = showAll and #list or math.min(#list, MAX_VENDORS)
@@ -87,7 +82,7 @@ local function learnLines(r, showAll)
         local t = vendorText(list[i], L.price)
         if t then out[#out + 1] = "  " .. t end
       end
-      local hidden = #list - shown + (showAll and 0 or #other)
+      local hidden = #list - shown
       if hidden > 0 then
         out[#out + 1] = GREY .. "  ...and " .. hidden .. " more (hold Shift)" .. RESET
       end
