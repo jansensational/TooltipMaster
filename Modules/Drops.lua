@@ -357,6 +357,13 @@ local function Slash(msg)
     wipe(db.kills); wipe(db.loot)
     TM:Print("Your recorded loot has been cleared.")
   elseif msg == "load" then
+    if fdbState == "ready" then
+      local n = 0
+      for _ in pairs(byNpc) do n = n + 1 end
+      TM:Print("forever-db library is already loaded: drop chances for " .. n
+        .. " creatures. Nothing to do - this command is only for when it failed to load.")
+      return
+    end
     if inCombat() then TM:Print("Leave combat first."); return end
     if fdbState == "missing" then fdbState = "idle" end
     pcall(loadForeverDB)

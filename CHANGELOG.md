@@ -1,5 +1,9 @@
 # Tooltip Master
 
+## 1.4.0
+- New module, Kill XP: creature tooltips show the experience a kill should give you, your rested bonus, and how many kills are left to your next level. It uses Forever's own rules for lower-level creatures and learns your character's XP bonus from your solo kills; "~" marks a number it hasn't checked yet. `/killxp` for options.
+- Likely Drops: `/ttdrops load` now says so when the forever-db library is already loaded.
+
 ## 1.3.0
 - Damage per Mana: damage over time, channeled and drain spells are now worked out correctly. Drain Life and Siphon Life count as damage and healing; spells that tick "every" or "each" second (Arcane Missiles, Hellfire, Hurricane, Volley, Wrack, Penance, Mend Pet, Magma and Healing Stream Totem) count every tick; Regrowth includes its heal over time; Death Coil, Haunt and Devouring Plague include the healing they give you.
 - Damage per Mana: fixed wrong numbers on Mana Burn, Chain Heal, Unstable Affliction, Holy Shock's heal and heals over 1,000, and removed made-up ones from Curse of the Elements, Mana Shield, Blessing of Sacrifice and Holy Strike.
