@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: Tooltip Master
-## Notes: One home for your tooltip addons: bundles Damage per Mana, Fish Recipe Tips, TameCheck, disenchant chances, likely creature drops and XP per kill, and lets you switch every installed addon's tooltip lines on or off.
+## Notes: One home for your tooltip addons: bundles Damage per Mana, Fish Recipe Tips, TameCheck, disenchant chances, likely creature drops, XP per kill and quest items, and lets you switch every installed addon's tooltip lines on or off.
 ## Author: JeanBob Eerste
 ## Version: @project-version@
 ## X-Curse-Project-ID: 1833183
@@ -22,4 +22,5 @@ Modules\ProfessionLevels.lua
 Modules\Disenchant.lua
 Modules\Drops.lua
 Modules\KillXP.lua
+Modules\QuestItems.lua
 Options.lua

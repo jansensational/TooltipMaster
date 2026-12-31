@@ -1,5 +1,8 @@
 # Tooltip Master
 
+## 1.5.0
+- New module, Quest Items: item tooltips name the quest an item belongs to and your progress (2/4, ready to turn in), and say when an item starts a quest. With the QuestieDB library installed it also shows quests you don't have yet and could do, and says "completed" when you've already done the only quests that need the item. `/questitems` for options.
+
 ## 1.4.0
 - New module, Kill XP: creature tooltips show the experience a kill should give you, your rested bonus, and how many kills are left to your next level. It uses Forever's own rules for lower-level creatures and learns your character's XP bonus from your solo kills; "~" marks a number it hasn't checked yet. `/killxp` for options.
 - Fish Recipe Tips: only vendors your character can buy from are listed, also while holding Shift and in `/fishrecipe`. Miranda Turner (Riverglades) is now marked as Alliance.
